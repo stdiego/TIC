@@ -1,0 +1,1041 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TIC & IoT — Transformando la Telemetría Climática</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --green-deep: #0a2e1a;
+    --green-mid: #1a5c35;
+    --green-bright: #2ecc71;
+    --green-neon: #00ff88;
+    --amber: #f0a500;
+    --sky: #4fc3f7;
+    --coral: #ff6b6b;
+    --white: #f5f7f2;
+    --gray: #8a9e8d;
+    --card-bg: rgba(255,255,255,0.04);
+    --border: rgba(46,204,113,0.2);
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--green-deep);
+    color: var(--white);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 16px;
+    line-height: 1.7;
+    overflow-x: hidden;
+    cursor: default;
+  }
+
+  /* ── NOISE TEXTURE ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none; z-index: 0;
+  }
+
+  /* ── GRID OVERLAY ── */
+  body::after {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(46,204,113,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(46,204,113,0.03) 1px, transparent 1px);
+    background-size: 60px 60px;
+    pointer-events: none; z-index: 0;
+  }
+
+  /* ── NAV ── */
+  nav {
+    position: fixed; top: 0; left: 0; right: 0;
+    z-index: 100;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 18px 48px;
+    background: rgba(10,46,26,0.85);
+    backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--border);
+  }
+  .nav-logo {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800; font-size: 1rem;
+    color: var(--green-neon);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .nav-links { display: flex; gap: 32px; }
+  .nav-links a {
+    color: var(--gray); text-decoration: none;
+    font-size: 0.85rem; font-weight: 500;
+    letter-spacing: 0.04em;
+    transition: color 0.2s;
+  }
+  .nav-links a:hover { color: var(--green-neon); }
+
+  /* ── HERO ── */
+  .hero {
+    position: relative; z-index: 1;
+    min-height: 100vh;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    text-align: center;
+    padding: 120px 48px 80px;
+    overflow: hidden;
+  }
+  .hero-bg {
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse 80% 60% at 50% 40%, rgba(46,204,113,0.12) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .hero-tag {
+    display: inline-block;
+    background: rgba(46,204,113,0.12);
+    border: 1px solid rgba(46,204,113,0.3);
+    color: var(--green-bright);
+    font-size: 0.75rem; font-weight: 500;
+    letter-spacing: 0.14em; text-transform: uppercase;
+    padding: 6px 16px; border-radius: 100px;
+    margin-bottom: 28px;
+    animation: fadeUp 0.8s ease both;
+  }
+  .hero h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(2.8rem, 7vw, 5.5rem);
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    animation: fadeUp 0.8s 0.1s ease both;
+    max-width: 900px;
+  }
+  .hero h1 span { color: var(--green-neon); }
+  .hero-sub {
+    margin-top: 24px;
+    font-size: 1.1rem; color: var(--gray);
+    max-width: 600px;
+    animation: fadeUp 0.8s 0.2s ease both;
+  }
+  .hero-meta {
+    margin-top: 48px;
+    display: flex; gap: 48px;
+    animation: fadeUp 0.8s 0.3s ease both;
+    flex-wrap: wrap; justify-content: center;
+  }
+  .hero-meta-item { text-align: center; }
+  .hero-meta-item .val {
+    font-family: 'Syne', sans-serif;
+    font-size: 2rem; font-weight: 800;
+    color: var(--green-neon);
+  }
+  .hero-meta-item .lbl {
+    font-size: 0.78rem; color: var(--gray);
+    letter-spacing: 0.06em; text-transform: uppercase;
+  }
+  .scroll-hint {
+    position: absolute; bottom: 40px; left: 50%; transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    color: var(--gray); font-size: 0.75rem; letter-spacing: 0.1em;
+    animation: fadeUp 1s 0.6s ease both;
+  }
+  .scroll-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--green-bright);
+    animation: bounce 1.4s infinite;
+  }
+
+  /* ── SECTIONS ── */
+  section {
+    position: relative; z-index: 1;
+    padding: 100px 48px;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+  .section-tag {
+    display: inline-flex; align-items: center; gap: 8px;
+    color: var(--green-bright); font-size: 0.75rem;
+    font-weight: 500; letter-spacing: 0.12em;
+    text-transform: uppercase; margin-bottom: 16px;
+  }
+  .section-tag::before {
+    content: ''; display: block;
+    width: 24px; height: 1px; background: var(--green-bright);
+  }
+  .section-title {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(1.8rem, 4vw, 3rem);
+    font-weight: 800; line-height: 1.1;
+    letter-spacing: -0.02em;
+    margin-bottom: 16px;
+  }
+  .section-title span { color: var(--green-neon); }
+  .section-desc {
+    color: var(--gray); font-size: 1rem;
+    max-width: 600px; margin-bottom: 64px;
+  }
+
+  /* ── MEJORAS GRID ── */
+  .mejoras-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+    gap: 24px;
+  }
+  .mejora-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 32px;
+    transition: transform 0.3s, border-color 0.3s, background 0.3s;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+  }
+  .mejora-card::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent, var(--green-bright)), transparent);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .mejora-card:hover { transform: translateY(-4px); background: rgba(255,255,255,0.06); }
+  .mejora-card:hover { border-color: var(--accent, var(--green-bright)); }
+  .mejora-card:hover::before { opacity: 1; }
+  .card-icon {
+    width: 48px; height: 48px; border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.5rem; margin-bottom: 20px;
+    background: rgba(46,204,113,0.1);
+  }
+  .mejora-card h3 {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.05rem; font-weight: 700;
+    margin-bottom: 10px;
+  }
+  .mejora-card p { color: var(--gray); font-size: 0.9rem; line-height: 1.6; }
+  .card-tags {
+    display: flex; flex-wrap: wrap; gap: 6px;
+    margin-top: 16px;
+  }
+  .card-tag {
+    font-size: 0.72rem; padding: 3px 10px;
+    border-radius: 100px;
+    background: rgba(46,204,113,0.1);
+    color: var(--green-bright);
+    border: 1px solid rgba(46,204,113,0.2);
+    font-weight: 500;
+  }
+
+  /* ── HERRAMIENTAS TABS ── */
+  .tabs-wrap { margin-top: 0; }
+  .tabs-nav {
+    display: flex; gap: 4px; flex-wrap: wrap;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 40px;
+  }
+  .tab-btn {
+    background: none; border: none; cursor: pointer;
+    color: var(--gray); font-family: 'DM Sans', sans-serif;
+    font-size: 0.85rem; font-weight: 500;
+    padding: 10px 18px; border-radius: 8px 8px 0 0;
+    transition: color 0.2s, background 0.2s;
+    letter-spacing: 0.02em;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+  }
+  .tab-btn:hover { color: var(--white); background: rgba(255,255,255,0.04); }
+  .tab-btn.active {
+    color: var(--green-neon);
+    border-bottom-color: var(--green-neon);
+    background: rgba(0,255,136,0.05);
+  }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; }
+  .tool-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 12px; padding: 24px;
+    transition: transform 0.2s, border-color 0.2s;
+  }
+  .tool-card:hover { transform: translateY(-3px); border-color: rgba(46,204,113,0.4); }
+  .tool-header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .tool-emoji { font-size: 1.6rem; }
+  .tool-name { font-family: 'Syne', sans-serif; font-size: 0.95rem; font-weight: 700; }
+  .tool-cat { font-size: 0.72rem; color: var(--green-bright); font-weight: 500; text-transform: uppercase; letter-spacing: 0.08em; }
+  .tool-desc { color: var(--gray); font-size: 0.85rem; line-height: 1.6; }
+  .tool-impact {
+    margin-top: 14px;
+    display: flex; align-items: center; gap: 8px;
+    font-size: 0.78rem; color: var(--amber);
+  }
+  .impact-bar {
+    flex: 1; height: 3px;
+    background: rgba(255,255,255,0.08); border-radius: 2px;
+    overflow: hidden;
+  }
+  .impact-fill {
+    height: 100%; border-radius: 2px;
+    background: linear-gradient(90deg, var(--amber), var(--green-neon));
+    transition: width 1s ease;
+  }
+
+  /* ── PROCESO HORIZONTAL ── */
+  .proceso-flow {
+    display: flex; gap: 0;
+    overflow-x: auto;
+    padding-bottom: 16px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--green-mid) transparent;
+  }
+  .proceso-step {
+    flex: 0 0 200px;
+    position: relative;
+    display: flex; flex-direction: column; align-items: center;
+    text-align: center;
+  }
+  .proceso-step:not(:last-child)::after {
+    content: '→';
+    position: absolute; right: -14px; top: 28px;
+    font-size: 1.4rem; color: var(--green-bright);
+    z-index: 2;
+  }
+  .paso-circle {
+    width: 60px; height: 60px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--green-mid), var(--green-bright));
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.4rem; margin-bottom: 12px;
+    box-shadow: 0 0 24px rgba(46,204,113,0.25);
+  }
+  .paso-label {
+    font-family: 'Syne', sans-serif;
+    font-size: 0.8rem; font-weight: 700;
+    margin-bottom: 6px;
+  }
+  .paso-tic {
+    font-size: 0.72rem; color: var(--green-bright);
+    background: rgba(46,204,113,0.1);
+    padding: 3px 8px; border-radius: 100px;
+    margin-bottom: 6px;
+  }
+  .paso-desc { font-size: 0.75rem; color: var(--gray); line-height: 1.4; }
+
+  /* ── IMPACTO STATS ── */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 20px;
+    margin-bottom: 60px;
+  }
+  .stat-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 16px; padding: 28px 24px;
+    text-align: center;
+    position: relative; overflow: hidden;
+  }
+  .stat-card::after {
+    content: '';
+    position: absolute; bottom: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--green-mid), var(--green-neon), var(--green-mid));
+  }
+  .stat-num {
+    font-family: 'Syne', sans-serif;
+    font-size: 2.4rem; font-weight: 800;
+    color: var(--green-neon);
+    line-height: 1;
+    margin-bottom: 8px;
+  }
+  .stat-label { font-size: 0.82rem; color: var(--gray); line-height: 1.4; }
+
+  /* ── RETOS / ACCORDEON ── */
+  .accordion { display: flex; flex-direction: column; gap: 12px; }
+  .acc-item {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 12px; overflow: hidden;
+    transition: border-color 0.2s;
+  }
+  .acc-item.open { border-color: rgba(46,204,113,0.4); }
+  .acc-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 20px 24px; cursor: pointer;
+    user-select: none;
+  }
+  .acc-title {
+    display: flex; align-items: center; gap: 12px;
+    font-family: 'Syne', sans-serif; font-size: 0.95rem; font-weight: 700;
+  }
+  .acc-icon { font-size: 1.2rem; }
+  .acc-arrow {
+    width: 24px; height: 24px; border-radius: 50%;
+    background: rgba(46,204,113,0.1);
+    display: flex; align-items: center; justify-content: center;
+    color: var(--green-bright); font-size: 0.8rem;
+    transition: transform 0.3s;
+    flex-shrink: 0;
+  }
+  .acc-item.open .acc-arrow { transform: rotate(180deg); }
+  .acc-body {
+    max-height: 0; overflow: hidden;
+    transition: max-height 0.4s ease, padding 0.3s;
+    padding: 0 24px;
+  }
+  .acc-item.open .acc-body { max-height: 300px; padding: 0 24px 20px; }
+  .acc-body p { color: var(--gray); font-size: 0.9rem; line-height: 1.7; }
+  .acc-body ul { color: var(--gray); font-size: 0.9rem; line-height: 1.8; padding-left: 20px; margin-top: 8px; }
+
+  /* ── CONCLUSIONES ── */
+  .conclusiones-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 20px;
+  }
+  .concl-card {
+    border-left: 3px solid var(--green-bright);
+    padding: 20px 24px;
+    background: rgba(46,204,113,0.04);
+    border-radius: 0 12px 12px 0;
+  }
+  .concl-num {
+    font-family: 'Syne', sans-serif;
+    font-size: 2rem; font-weight: 800;
+    color: rgba(46,204,113,0.25); line-height: 1;
+    margin-bottom: 8px;
+  }
+  .concl-card p { color: var(--gray); font-size: 0.88rem; line-height: 1.65; }
+
+  /* ── FOOTER ── */
+  footer {
+    position: relative; z-index: 1;
+    border-top: 1px solid var(--border);
+    padding: 40px 48px;
+    display: flex; justify-content: space-between; align-items: center;
+    flex-wrap: wrap; gap: 16px;
+  }
+  .footer-left { font-family: 'Syne', sans-serif; font-size: 0.85rem; color: var(--gray); }
+  .footer-left span { color: var(--green-bright); }
+  .footer-right { font-size: 0.78rem; color: var(--gray); }
+
+  /* ── SEPARADOR ── */
+  .divider {
+    position: relative; z-index: 1;
+    height: 1px; background: var(--border);
+    margin: 0 48px;
+  }
+
+  /* ── FLOATING PARTICLES ── */
+  .particle {
+    position: fixed;
+    width: 3px; height: 3px;
+    border-radius: 50%;
+    background: var(--green-neon);
+    opacity: 0;
+    animation: float var(--dur, 8s) var(--delay, 0s) infinite linear;
+    pointer-events: none; z-index: 0;
+  }
+
+  /* ── ANIMATIONS ── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(24px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes bounce {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(6px); }
+  }
+  @keyframes float {
+    0% { opacity: 0; transform: translateY(100vh) scale(0); }
+    10% { opacity: 0.6; }
+    90% { opacity: 0.3; }
+    100% { opacity: 0; transform: translateY(-20px) scale(1); }
+  }
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(46,204,113,0.3); }
+    50% { box-shadow: 0 0 0 12px rgba(46,204,113,0); }
+  }
+
+  /* ── REVEAL ON SCROLL ── */
+  .reveal {
+    opacity: 0; transform: translateY(32px);
+    transition: opacity 0.7s ease, transform 0.7s ease;
+  }
+  .reveal.visible { opacity: 1; transform: translateY(0); }
+
+  @media (max-width: 768px) {
+    nav { padding: 16px 24px; }
+    .nav-links { display: none; }
+    section { padding: 70px 24px; }
+    footer { padding: 32px 24px; }
+    .divider { margin: 0 24px; }
+    .proceso-flow { gap: 0; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Particles -->
+<script>
+  for(let i = 0; i < 18; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    p.style.cssText = `left:${Math.random()*100}%;--dur:${7+Math.random()*10}s;--delay:${Math.random()*8}s`;
+    document.body.appendChild(p);
+  }
+</script>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo">TIC × IoT Valle del Cauca</div>
+  <div class="nav-links">
+    <a href="#mejoras">Mejoras</a>
+    <a href="#herramientas">Herramientas</a>
+    <a href="#proceso">Proceso</a>
+    <a href="#impacto">Impacto</a>
+    <a href="#retos">Retos</a>
+    <a href="#conclusiones">Conclusiones</a>
+  </div>
+</nav>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-bg"></div>
+  <div class="hero-tag">Informe TIC — GA1 · Análisis y Desarrollo de Software</div>
+  <h1>Las <span>TIC</span> transforman<br>la telemetría climática</h1>
+  <p class="hero-sub">Cómo las Tecnologías de la Información y las Comunicaciones potencian el Sistema IoT de Microzonificación Climática del Valle del Cauca.</p>
+  <div class="hero-meta">
+    <div class="hero-meta-item">
+      <div class="val">+300</div>
+      <div class="lbl">Sensores IoT</div>
+    </div>
+    <div class="hero-meta-item">
+      <div class="val">42</div>
+      <div class="lbl">Municipios</div>
+    </div>
+    <div class="hero-meta-item">
+      <div class="val">15+</div>
+      <div class="lbl">Herramientas TIC</div>
+    </div>
+    <div class="hero-meta-item">
+      <div class="val">99.5%</div>
+      <div class="lbl">Disponibilidad</div>
+    </div>
+  </div>
+  <div class="scroll-hint">
+    <span>DESPLAZAR</span>
+    <div class="scroll-dot"></div>
+  </div>
+</div>
+
+<div class="divider"></div>
+
+<!-- MEJORAS -->
+<section id="mejoras">
+  <div class="reveal">
+    <div class="section-tag">01 — Mejoras TIC</div>
+    <h2 class="section-title">¿Qué mejora con las <span>TIC</span>?</h2>
+    <p class="section-desc">La incorporación de herramientas TIC transforma radicalmente cada proceso del área de telemetría climática IoT, desde la captura de datos hasta la toma de decisiones.</p>
+  </div>
+  <div class="mejoras-grid reveal">
+
+    <div class="mejora-card" style="--accent:#2ecc71">
+      <div class="card-icon">🌐</div>
+      <h3>Acceso remoto a datos en tiempo real</h3>
+      <p>Antes, los técnicos debían desplazarse físicamente a cada estación para leer mediciones. Con la plataforma web IoT y las TIC, cualquier investigador accede al dashboard desde cualquier dispositivo con internet.</p>
+      <div class="card-tags">
+        <span class="card-tag">Navegación web</span>
+        <span class="card-tag">Cloud computing</span>
+        <span class="card-tag">Dashboard</span>
+      </div>
+    </div>
+
+    <div class="mejora-card" style="--accent:#4fc3f7">
+      <div class="card-icon" style="background:rgba(79,195,247,0.1)">📧</div>
+      <h3>Alertas automáticas multicanal</h3>
+      <p>El sistema integra correo electrónico, SMS (Twilio) y notificaciones push (FCM) para alertar al operador cuando un sensor supera umbrales críticos, eliminando el monitoreo manual continuo.</p>
+      <div class="card-tags">
+        <span class="card-tag" style="color:#4fc3f7;border-color:rgba(79,195,247,0.3);background:rgba(79,195,247,0.1)">Correo electrónico</span>
+        <span class="card-tag" style="color:#4fc3f7;border-color:rgba(79,195,247,0.3);background:rgba(79,195,247,0.1)">Telefonía IP</span>
+      </div>
+    </div>
+
+    <div class="mejora-card" style="--accent:#f0a500">
+      <div class="card-icon" style="background:rgba(240,165,0,0.1)">☁️</div>
+      <h3>Computación en la nube escalable</h3>
+      <p>La arquitectura Kubernetes en nube permite escalar horizontalmente cuando la red de sensores crece. Antes, ampliar la infraestructura requería compra de servidores físicos con meses de espera.</p>
+      <div class="card-tags">
+        <span class="card-tag" style="color:#f0a500;border-color:rgba(240,165,0,0.3);background:rgba(240,165,0,0.1)">Cloud computing</span>
+        <span class="card-tag" style="color:#f0a500;border-color:rgba(240,165,0,0.3);background:rgba(240,165,0,0.1)">Kubernetes</span>
+      </div>
+    </div>
+
+    <div class="mejora-card" style="--accent:#ff6b6b">
+      <div class="card-icon" style="background:rgba(255,107,107,0.1)">👥</div>
+      <h3>Trabajo colaborativo distribuido</h3>
+      <p>Herramientas como Trello, GitHub y Slack permiten que el equipo de desarrollo trabaje de forma coordinada desde Cali, Popayán o cualquier municipio del Valle del Cauca sin pérdida de productividad.</p>
+      <div class="card-tags">
+        <span class="card-tag" style="color:#ff6b6b;border-color:rgba(255,107,107,0.3);background:rgba(255,107,107,0.1)">Trabajo colaborativo</span>
+        <span class="card-tag" style="color:#ff6b6b;border-color:rgba(255,107,107,0.3);background:rgba(255,107,107,0.1)">Chat</span>
+      </div>
+    </div>
+
+    <div class="mejora-card" style="--accent:#a78bfa">
+      <div class="card-icon" style="background:rgba(167,139,250,0.1)">📊</div>
+      <h3>Visualización geoespacial interactiva</h3>
+      <p>Leaflet.js y Grafana convierten miles de datos crudos en mapas interactivos del Valle del Cauca donde el investigador puede explorar cada zona climática, filtrar períodos y detectar patrones visualmente.</p>
+      <div class="card-tags">
+        <span class="card-tag" style="color:#a78bfa;border-color:rgba(167,139,250,0.3);background:rgba(167,139,250,0.1)">Big Data viz</span>
+        <span class="card-tag" style="color:#a78bfa;border-color:rgba(167,139,250,0.3);background:rgba(167,139,250,0.1)">Espacios web</span>
+      </div>
+    </div>
+
+    <div class="mejora-card" style="--accent:#2ecc71">
+      <div class="card-icon">🔐</div>
+      <h3>Seguridad y trazabilidad total</h3>
+      <p>OAuth2, JWT y el Audit Log inmutable (WORM) garantizan que cada acción sobre los datos quede registrada, cumpliendo normativas de privacidad y permitiendo auditorías completas del sistema.</p>
+      <div class="card-tags">
+        <span class="card-tag">Transferencia segura</span>
+        <span class="card-tag">Autenticación 2FA</span>
+      </div>
+    </div>
+
+    <div class="mejora-card" style="--accent:#4fc3f7">
+      <div class="card-icon" style="background:rgba(79,195,247,0.1)">🎓</div>
+      <h3>E-learning y capacitación remota</h3>
+      <p>Los técnicos de campo reciben capacitación sobre el uso de la plataforma PWA y los procedimientos de mantenimiento a través de plataformas de e-learning, sin necesidad de desplazamientos costosos.</p>
+      <div class="card-tags">
+        <span class="card-tag" style="color:#4fc3f7;border-color:rgba(79,195,247,0.3);background:rgba(79,195,247,0.1)">E-learning</span>
+        <span class="card-tag" style="color:#4fc3f7;border-color:rgba(79,195,247,0.3);background:rgba(79,195,247,0.1)">Videoconferencia</span>
+      </div>
+    </div>
+
+    <div class="mejora-card" style="--accent:#f0a500">
+      <div class="card-icon" style="background:rgba(240,165,0,0.1)">📱</div>
+      <h3>Movilidad con PWA offline</h3>
+      <p>La aplicación PWA permite a los técnicos registrar mantenimientos desde zonas sin cobertura y sincronizar los datos automáticamente al recuperar la conexión, gracias a tecnologías web modernas.</p>
+      <div class="card-tags">
+        <span class="card-tag" style="color:#f0a500;border-color:rgba(240,165,0,0.3);background:rgba(240,165,0,0.1)">Transferencia archivos</span>
+        <span class="card-tag" style="color:#f0a500;border-color:rgba(240,165,0,0.3);background:rgba(240,165,0,0.1)">Movilidad</span>
+      </div>
+    </div>
+
+    <div class="mejora-card" style="--accent:#ff6b6b">
+      <div class="card-icon" style="background:rgba(255,107,107,0.1)">📡</div>
+      <h3>Difusión de resultados climáticos</h3>
+      <p>Los informes de microzonificación se publican mediante blogs, wikis institucionales y redes sociales del IDEAM y la Gobernación, multiplicando el impacto social de los datos recolectados por la red IoT.</p>
+      <div class="card-tags">
+        <span class="card-tag" style="color:#ff6b6b;border-color:rgba(255,107,107,0.3);background:rgba(255,107,107,0.1)">Blogs / Wikis</span>
+        <span class="card-tag" style="color:#ff6b6b;border-color:rgba(255,107,107,0.3);background:rgba(255,107,107,0.1)">Redes sociales</span>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- HERRAMIENTAS -->
+<section id="herramientas">
+  <div class="reveal">
+    <div class="section-tag">02 — Catálogo TIC</div>
+    <h2 class="section-title">Herramientas TIC <span>por categoría</span></h2>
+    <p class="section-desc">Clasificación de todas las herramientas TIC aplicables al proyecto, organizadas por categoría funcional.</p>
+  </div>
+  <div class="tabs-wrap reveal">
+    <div class="tabs-nav">
+      <button class="tab-btn active" onclick="showTab('comunicacion', this)">📡 Comunicación</button>
+      <button class="tab-btn" onclick="showTab('colaboracion', this)">🤝 Colaboración</button>
+      <button class="tab-btn" onclick="showTab('cloud', this)">☁️ Nube y Datos</button>
+      <button class="tab-btn" onclick="showTab('aprendizaje', this)">🎓 Aprendizaje</button>
+      <button class="tab-btn" onclick="showTab('marketing', this)">📣 Difusión</button>
+    </div>
+
+    <div id="tab-comunicacion" class="tab-panel active">
+      <div class="tool-card">
+        <div class="tool-header"><span class="tool-emoji">📧</span><div><div class="tool-name">Correo Electrónico</div><div class="tool-cat">Comunicación asíncrona</div></div></div>
+        <p class="tool-desc">Gmail / Outlook integrado con el sistema para envío de alertas automáticas (alerts.generated) a operadores e investigadores cuando se detectan anomalías climáticas.</p>
+        <div class="tool-impact"><span>Impacto</span><div class="impact-bar"><div class="impact-fill" style="width:90%"></div></div><span>Alto</span></div>
+      </div>
+      <div class="tool-card">
+        <div class="tool-header"><span class="tool-emoji">💬</span><div><div class="tool-name">Chat / Slack</div><div class="tool-cat">Mensajería instantánea</div></div></div>
+        <p class="tool-desc">Comunicación en tiempo real del equipo de desarrollo. Los canales de Slack se integran con GitHub y Trello para recibir notificaciones de commits y tareas completadas.</p>
+        <div class="tool-impact"><span>Impacto</span><div class="impact-bar"><div class="impact-fill" style="width:82%"></div></div><span>Alto</span></div>
+      </div>
+      <div class="tool-card">
+        <div class="tool-header"><span class="tool-emoji">📹</span><div><div class="tool-name">Videoconferencia</div><div class="tool-cat">Reuniones remotas</div></div></div>
+        <p class="tool-desc">Google Meet / Zoom para reuniones del equipo distribuido, demos al cliente XYZ, sesiones de revisión de código y presentaciones de avance al instructor.</p>
+        <div class="tool-impact"><span>Impacto</span><div class="impact-bar"><div class="impact-fill" style="width:75%"></div></div><span>Medio</span></div>
+      </div>
+      <div class="tool-card">
+        <div class="tool-header"><span class="tool-emoji">📞</span><div><div class="tool-name">Telefonía IP / SMS</div><div class="tool-cat">Notificaciones críticas</div></div></div>
+        <p class="tool-desc">Twilio API para despacho de alertas SMS a técnicos de campo cuando un sensor entra en estado SIN_COMUNICACION o registra valores fuera de rango crítico.</p>
+        <div class="tool-impact"><span>Impacto</span><div class="impact-bar"><div class="impact-fill" style="width:88%"></div></div><span>Alto</span></div>
+      </div>
+      <div class="tool-card">
+        <div class="tool-header"><span class="tool-emoji">📋</span><div><div class="tool-name">Listas de Correo</div><div class="tool-cat">Comunicación grupal</div></div></div>
+        <p class="tool-desc">Distribución automatizada de reportes climáticos semanales a los clientes del estudio mediante listas de distribución configuradas en el módulo de reportes del sistema.</p>
+        <div class="tool-impact"><span>Impacto</span><div class="impact-bar"><div class="impact-fill" style="width:65%"></div></div><span>Medio</span></div>
+      </div>
+    </div>
+
+    <div id="tab-colaboracion" class="tab-panel">
+      <div class="tool-card">
+        <div class="tool-header"><span class="tool-emoji">📌</span><div><div class="tool-name">Trello</div><div class="tool-cat">Gestión de tareas</div></div></div>
+        <p class="tool-desc">Tablero Kanban del proyecto con 13 tarjetas, checklists por entregable, asignación de responsables y seguimiento del progreso en tiempo real por todo el equipo.</p>
+        <div class="tool-impact"><span>Impacto</span><div class="impact-bar"><div class="impact-fill" style="width:92%"></div></div><span>Alto</span></div>
+      </div>
+      <div class="tool-card">
+        <div class="tool-header"><span class="tool-emoji">🐙</span><div><div class="tool-name">GitHub</div><div class="tool-cat">Control de versiones</div></div></div>
+        <p class="tool-desc">Repositorio centralizado del código fuente. Las ramas por microservicio y los pull requests permiten revisión de código colaborativa antes de integrar cambios al branch principal.</p>
+        <div class="tool-impact"><span>Impacto</span><div class="impact-bar"><div class="impact-fill" style="width:95%"></div></div><span>Crítico</span></div>
+      </div>
+      <div class="tool-card">
+        <div class="tool-header"><span class="tool-emoji">📁</span><div><div class="tool-name">Google Drive / OneDrive</div><div class="tool-cat">Transferencia de archivos</div></div></div>
+        <p class="tool-desc">Almacenamiento compartido de documentos del proyecto: evidencias SENA, diagramas PlantUML, especificaciones técnicas y actas de reunión accesibles por todo el equipo.</p>
+        <div class="tool-impact"><span>Impacto</span><div class="impact-bar"><div class="impact-fill" style="width:80%"></div></div><span>Alto</span></div>
+      </div>
+      <div class="tool-card">
+        <div class="tool-header"><span class="tool-emoji">🌐</span><div><div class="tool-name">Spaces / Confluence</div><div class="tool-cat">Documentación colaborativa</div></div></div>
+        <p class="tool-desc">Wiki técnica del proyecto con arquitectura, ADRs, guías de despliegue y manuales de usuario editados colaborativamente por el equipo y compartidos con el instructor.</p>
+        <div class="tool-impact"><span>Impacto</span><div class="impact-bar"><div class="impact-fill" style="width:70%"></div></div><span>Medio</span></div>
+      </div>
+    </div>
+
+    <div id="tab-cloud" class="tab-panel">
+      <div class="tool-card">
+        <div class="tool-header"><span class="tool-emoji">☁️</span><div><div class="tool-name">Kubernetes / Docker</div><div class="tool-cat">Computación en la nube</div></div></div>
+        <p class="tool-desc">Orquestación de contenedores que permite desplegar, escalar y gestionar los 6 microservicios del sistema IoT con alta disponibilidad y recuperación automática ante fallos.</p>
+        <div class="tool-impact"><span>Impacto</span><div class="impact-bar"><div class="impact-fill" style="width:98%"></div></div><span>Crítico</span></div>
+      </div>
+      <div class="tool-card">
+        <div class="tool-header"><span class="tool-emoji">📈</span><div><div class="tool-name">InfluxDB + Grafana</div><div class="tool-cat">Big Data / Visualización</div></div></div>
+        <p class="tool-desc">Base de datos de series temporales optimizada para millones de lecturas de sensores por mes, con dashboards operativos en tiempo real para el equipo de operaciones de XYZ.</p>
+        <div class="tool-impact"><span>Impacto</span><div class="impact-bar"><div class="impact-fill" style="width:95%"></div></div><span>Crítico</span></div>
+      </div>
+      <div class="tool-card">
+        <div class="tool-header"><span class="tool-emoji">🚀</span><div><div class="tool-name">Apache Kafka</div><div class="tool-cat">Mensajería en tiempo real</div></div></div>
+        <p class="tool-desc">Bus de eventos que procesa telemetría cruda a menos de 500ms de latencia extremo a extremo, desacoplando los microservicios de ingesta, monitoreo y visualización.</p>
+        <div class="tool-impact"><span>Impacto</span><div class="impact-bar"><div class="impact-fill" style="width:97%"></div></div><span>Crítico</span></div>
+      </div>
+      <div class="tool-card">
+        <div class="tool-header"><span class="tool-emoji">🔍</span><div><div class="tool-name">Motores de búsqueda / APIs</div><div class="tool-cat">Investigación y datos</div></div></div>
+        <p class="tool-desc">Google Scholar y APIs del IDEAM y del DANE para contextualizar los datos climáticos recolectados con información oficial del departamento del Valle del Cauca.</p>
+        <div class="tool-impact"><span>Impacto</span><div class="impact-bar"><div class="impact-fill" style="width:68%"></div></div><span>Medio</span></div>
+      </div>
+    </div>
+
+    <div id="tab-aprendizaje" class="tab-panel">
+      <div class="tool-card">
+        <div class="tool-header"><span class="tool-emoji">🎓</span><div><div class="tool-name">Plataformas E-learning</div><div class="tool-cat">Capacitación virtual</div></div></div>
+        <p class="tool-desc">Sophia (SENA), Coursera y YouTube como fuentes de capacitación del equipo en tecnologías del stack: Kafka, InfluxDB, Keycloak y Kubernetes, sin desplazamientos físicos.</p>
+        <div class="tool-impact"><span>Impacto</span><div class="impact-bar"><div class="impact-fill" style="width:80%"></div></div><span>Alto</span></div>
+      </div>
+      <div class="tool-card">
+        <div class="tool-header"><span class="tool-emoji">💻</span><div><div class="tool-name">TV IP / Screensharing</div><div class="tool-cat">Presentaciones técnicas</div></div></div>
+        <p class="tool-desc">Transmisión en vivo de demos y revisiones del sistema a través de streaming de pantalla, permitiendo al cliente XYZ validar funcionalidades remotamente antes de la entrega.</p>
+        <div class="tool-impact"><span>Impacto</span><div class="impact-bar"><div class="impact-fill" style="width:72%"></div></div><span>Medio</span></div>
+      </div>
+      <div class="tool-card">
+        <div class="tool-header"><span class="tool-emoji">💬</span><div><div class="tool-name">Foros Web / Stack Overflow</div><div class="tool-cat">Comunidades de práctica</div></div></div>
+        <p class="tool-desc">Resolución de problemas técnicos a través de comunidades especializadas. El equipo participó en foros de PlantUML y Kafka para resolver errores de configuración en el proyecto.</p>
+        <div class="tool-impact"><span>Impacto</span><div class="impact-bar"><div class="impact-fill" style="width:76%"></div></div><span>Alto</span></div>
+      </div>
+    </div>
+
+    <div id="tab-marketing" class="tab-panel">
+      <div class="tool-card">
+        <div class="tool-header"><span class="tool-emoji">📝</span><div><div class="tool-name">Blog Institucional</div><div class="tool-cat">Difusión de resultados</div></div></div>
+        <p class="tool-desc">Publicación de hallazgos de la microzonificación climática en blogs del IDEAM y la Gobernación del Valle del Cauca, amplificando el impacto social de los datos recolectados.</p>
+        <div class="tool-impact"><span>Impacto</span><div class="impact-bar"><div class="impact-fill" style="width:65%"></div></div><span>Medio</span></div>
+      </div>
+      <div class="tool-card">
+        <div class="tool-header"><span class="tool-emoji">📱</span><div><div class="tool-name">Redes Sociales</div><div class="tool-cat">Marketing digital</div></div></div>
+        <p class="tool-desc">LinkedIn y Twitter/X para comunicar el avance del proyecto, atraer stakeholders y posicionar a XYZ como referente en tecnología climática en Colombia.</p>
+        <div class="tool-impact"><span>Impacto</span><div class="impact-bar"><div class="impact-fill" style="width:58%"></div></div><span>Medio</span></div>
+      </div>
+      <div class="tool-card">
+        <div class="tool-header"><span class="tool-emoji">📰</span><div><div class="tool-name">Grupos de Noticias / RSS</div><div class="tool-cat">Información sectorial</div></div></div>
+        <p class="tool-desc">Suscripción a grupos de noticias de cambio climático y tecnología IoT para mantener al equipo actualizado sobre regulaciones del IDEAM y avances tecnológicos aplicables.</p>
+        <div class="tool-impact"><span>Impacto</span><div class="impact-bar"><div class="impact-fill" style="width:50%"></div></div><span>Bajo</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- PROCESO -->
+<section id="proceso">
+  <div class="reveal">
+    <div class="section-tag">03 — Flujo con TIC</div>
+    <h2 class="section-title">El proceso <span>paso a paso</span> con TIC</h2>
+    <p class="section-desc">Cómo cada etapa del flujo de telemetría IoT se potencia con una herramienta TIC específica.</p>
+  </div>
+  <div class="proceso-flow reveal">
+    <div class="proceso-step">
+      <div class="paso-circle">🌡️</div>
+      <div class="paso-label">Sensor mide</div>
+      <div class="paso-tic">IoT / LoRaWAN</div>
+      <div class="paso-desc">ESP32 captura temperatura, humedad y presión cada minuto</div>
+    </div>
+    <div class="proceso-step">
+      <div class="paso-circle">📡</div>
+      <div class="paso-label">Transmite datos</div>
+      <div class="paso-tic">MQTT / HTTP</div>
+      <div class="paso-desc">Protocolo ligero sobre red celular o WiFi hacia la nube</div>
+    </div>
+    <div class="proceso-step">
+      <div class="paso-circle">🔐</div>
+      <div class="paso-label">Autentica</div>
+      <div class="paso-tic">OAuth2 / TLS</div>
+      <div class="paso-desc">Keycloak verifica identidad del dispositivo y del usuario</div>
+    </div>
+    <div class="proceso-step">
+      <div class="paso-circle">⚙️</div>
+      <div class="paso-label">Procesa</div>
+      <div class="paso-tic">Kafka / Cloud</div>
+      <div class="paso-desc">Event bus normaliza, valida y asigna qualityFlag al dato</div>
+    </div>
+    <div class="proceso-step">
+      <div class="paso-circle">💾</div>
+      <div class="paso-label">Almacena</div>
+      <div class="paso-tic">InfluxDB / Cloud</div>
+      <div class="paso-desc">Serie temporal persistida con metadatos y ubicación GPS</div>
+    </div>
+    <div class="proceso-step">
+      <div class="paso-circle">🚨</div>
+      <div class="paso-label">Alerta</div>
+      <div class="paso-tic">Email / SMS / FCM</div>
+      <div class="paso-desc">Notificación automática si supera umbral configurado</div>
+    </div>
+    <div class="proceso-step">
+      <div class="paso-circle">🗺️</div>
+      <div class="paso-label">Visualiza</div>
+      <div class="paso-tic">Web / Leaflet.js</div>
+      <div class="paso-desc">Dashboard geoespacial en tiempo real en el navegador</div>
+    </div>
+    <div class="proceso-step">
+      <div class="paso-circle">📊</div>
+      <div class="paso-label">Exporta</div>
+      <div class="paso-tic">CSV / JSON / PDF</div>
+      <div class="paso-desc">Investigador descarga series temporales para análisis</div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- IMPACTO -->
+<section id="impacto">
+  <div class="reveal">
+    <div class="section-tag">04 — Impacto cuantificado</div>
+    <h2 class="section-title">Lo que cambia <span>en números</span></h2>
+    <p class="section-desc">Comparativa antes y después de la incorporación de TIC en el área de ocupación.</p>
+  </div>
+  <div class="stats-grid reveal">
+    <div class="stat-card">
+      <div class="stat-num">-95%</div>
+      <div class="stat-label">Reducción de desplazamientos físicos para lectura de datos</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num">&lt;500ms</div>
+      <div class="stat-label">Latencia de alerta vs. horas de detección manual</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num">24/7</div>
+      <div class="stat-label">Monitoreo continuo sin presencia humana constante</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num">+300</div>
+      <div class="stat-label">Sensores gestionados simultáneamente desde una sola plataforma</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num">3x</div>
+      <div class="stat-label">Mayor densidad de datos climáticos vs. red IDEAM convencional</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num">99.5%</div>
+      <div class="stat-label">Disponibilidad garantizada con arquitectura cloud resiliente</div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- RETOS -->
+<section id="retos">
+  <div class="reveal">
+    <div class="section-tag">05 — Retos y oportunidades</div>
+    <h2 class="section-title">Aspectos por <span>fortalecer</span></h2>
+    <p class="section-desc">Identificación de las áreas donde la incorporación de TIC puede generar mayor impacto positivo en el proyecto.</p>
+  </div>
+  <div class="accordion reveal">
+
+    <div class="acc-item" onclick="toggleAcc(this)">
+      <div class="acc-header">
+        <div class="acc-title"><span class="acc-icon">🔌</span> Conectividad en zonas rurales del Valle del Cauca</div>
+        <div class="acc-arrow">▼</div>
+      </div>
+      <div class="acc-body">
+        <p>Muchos centros poblados del departamento carecen de cobertura celular estable. La oportunidad está en el despliegue de redes LoRaWAN privadas que permitan transmitir datos climáticos con autonomía de batería de varios años, complementadas con gateways satelitales como Starlink para zonas de alta montaña de las cordilleras Occidental y Central.</p>
+      </div>
+    </div>
+
+    <div class="acc-item" onclick="toggleAcc(this)">
+      <div class="acc-header">
+        <div class="acc-title"><span class="acc-icon">🤝</span> Trabajo colaborativo interdisciplinario</div>
+        <div class="acc-arrow">▼</div>
+      </div>
+      <div class="acc-body">
+        <p>La plataforma puede fortalecerse integrando espacios colaborativos (Spaces / Confluence) que conecten a los desarrolladores de software con los investigadores climáticos del IDEAM y los agroindustriales del sector cañicultor. Un wiki compartido con las metodologías de análisis climático enriquecería los algoritmos de detección de anomalías del sistema.</p>
+        <ul>
+          <li>Foros web especializados en climatología aplicada</li>
+          <li>Grupos de noticias del sector agroclimático</li>
+          <li>Blogs técnicos del equipo de desarrollo</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="acc-item" onclick="toggleAcc(this)">
+      <div class="acc-header">
+        <div class="acc-title"><span class="acc-icon">🎓</span> Capacitación continua del equipo técnico</div>
+        <div class="acc-arrow">▼</div>
+      </div>
+      <div class="acc-body">
+        <p>Los técnicos de campo requieren formación continua en el uso de la PWA offline y en los procedimientos de calibración de sensores. Una estrategia de e-learning con videoconferencias periódicas y material multimedia en YouTube reduciría los errores de mantenimiento y mejoraría la calidad de los datos recolectados.</p>
+      </div>
+    </div>
+
+    <div class="acc-item" onclick="toggleAcc(this)">
+      <div class="acc-header">
+        <div class="acc-title"><span class="acc-icon">📣</span> Difusión y marketing digital de resultados</div>
+        <div class="acc-arrow">▼</div>
+      </div>
+      <div class="acc-body">
+        <p>Los datos de microzonificación climática tienen alto valor para el sector agroindustrial, las alcaldías municipales y la academia. Una estrategia de marketing digital con redes sociales, newsletter y un blog técnico posicionaría a XYZ como referente en tecnología climática IoT en Colombia, generando nuevas oportunidades de negocio.</p>
+      </div>
+    </div>
+
+    <div class="acc-item" onclick="toggleAcc(this)">
+      <div class="acc-header">
+        <div class="acc-title"><span class="acc-icon">🔒</span> Seguridad y privacidad de los datos climáticos</div>
+        <div class="acc-arrow">▼</div>
+      </div>
+      <div class="acc-body">
+        <p>A medida que el sistema escala, el cumplimiento de la Ley 1581 de Habeas Data y los estándares ISO 27001 se vuelve crítico. Las TIC ofrecen herramientas de cifrado AES-256 en reposo, TLS 1.3 en tránsito y auditorías automatizadas que garantizan la integridad e inmutabilidad de los datos históricos del estudio.</p>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- CONCLUSIONES -->
+<section id="conclusiones">
+  <div class="reveal">
+    <div class="section-tag">06 — Conclusiones</div>
+    <h2 class="section-title">Lo que aprendimos sobre <span>TIC e IoT</span></h2>
+    <p class="section-desc">Reflexiones finales sobre la pertinencia y efectividad de las TIC en el área de ocupación del proyecto.</p>
+  </div>
+  <div class="conclusiones-grid reveal">
+    <div class="concl-card">
+      <div class="concl-num">01</div>
+      <p>Las TIC son el habilitador fundamental del proyecto: sin computación en la nube, mensajería en tiempo real (Kafka) y protocolos IoT (MQTT/LoRaWAN), la microzonificación climática del Valle del Cauca a esta escala sería imposible técnica y económicamente.</p>
+    </div>
+    <div class="concl-card">
+      <div class="concl-num">02</div>
+      <p>Las herramientas colaborativas (Trello, GitHub, Slack, videoconferencia) transformaron la gestión del equipo de desarrollo distribuido, eliminando barreras geográficas y mejorando la trazabilidad de cada decisión del proyecto.</p>
+    </div>
+    <div class="concl-card">
+      <div class="concl-num">03</div>
+      <p>El e-learning y los foros web fueron fuentes de aprendizaje continuo para el equipo, permitiendo adoptar tecnologías como Keycloak, InfluxDB y PlantUML sin necesidad de costosas capacitaciones presenciales externas.</p>
+    </div>
+    <div class="concl-card">
+      <div class="concl-num">04</div>
+      <p>La seguridad TIC (OAuth2, TLS, 2FA, Audit Log) no es un añadido opcional sino un requisito crítico del sistema: garantiza la confiabilidad de los datos climáticos que sustentan decisiones agroindustriales y de política pública en el departamento.</p>
+    </div>
+    <div class="concl-card">
+      <div class="concl-num">05</div>
+      <p>La difusión de resultados mediante blogs, redes sociales y marketing digital amplifica el impacto social del proyecto más allá del cliente directo (XYZ), beneficiando a alcaldías, agricultores e investigadores del Valle del Cauca.</p>
+    </div>
+    <div class="concl-card">
+      <div class="concl-num">06</div>
+      <p>La incorporación estratégica de TIC no solo mejora la eficiencia operativa: transforma el modelo de negocio completo, convirtiendo un proceso de monitoreo manual y costoso en un servicio digital escalable, automatizado y con alto valor agregado para la región.</p>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-left">
+    <strong>GA1-220501046-AA3-EV01</strong> —
+    Informe TIC · Sistema Telemetría IoT XYZ ·
+    <span>Valle del Cauca, Colombia 2025</span>
+  </div>
+  <div class="footer-right">
+    SENA · Análisis y Desarrollo de Software · Ficha 3336131
+  </div>
+</footer>
+
+<script>
+  // Tabs
+  function showTab(id, btn) {
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('tab-' + id).classList.add('active');
+    btn.classList.add('active');
+    // Animate impact bars
+    setTimeout(() => {
+      document.querySelectorAll('#tab-' + id + ' .impact-fill').forEach(bar => {
+        const w = bar.style.width;
+        bar.style.width = '0%';
+        setTimeout(() => bar.style.width = w, 50);
+      });
+    }, 50);
+  }
+
+  // Accordion
+  function toggleAcc(item) {
+    const isOpen = item.classList.contains('open');
+    document.querySelectorAll('.acc-item').forEach(i => i.classList.remove('open'));
+    if (!isOpen) item.classList.add('open');
+  }
+
+  // Scroll reveal
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        e.target.classList.add('visible');
+        // Stagger children
+        e.target.querySelectorAll('.mejora-card, .tool-card, .stat-card, .concl-card, .acc-item').forEach((el, i) => {
+          el.style.transitionDelay = (i * 0.07) + 's';
+          el.style.opacity = '0';
+          el.style.transform = 'translateY(20px)';
+          setTimeout(() => {
+            el.style.transition = 'opacity 0.5s ease, transform 0.5s ease, border-color 0.3s, background 0.3s';
+            el.style.opacity = '1';
+            el.style.transform = 'translateY(0)';
+          }, i * 70 + 100);
+        });
+      }
+    });
+  }, { threshold: 0.1 });
+  document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+
+  // Animate initial impact bars on first tab
+  window.addEventListener('load', () => {
+    document.querySelectorAll('#tab-comunicacion .impact-fill').forEach(bar => {
+      const w = bar.style.width;
+      bar.style.width = '0%';
+      setTimeout(() => { bar.style.width = w; }, 600);
+    });
+  });
+</script>
+</body>
+</html>
